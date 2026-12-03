@@ -296,6 +296,7 @@ async function quotePdfBase64(no: string, cust: { name: string; phone: string; c
   frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;height:1200px;border:0`;
   document.body.appendChild(frame);
   let H = 1100;
+  let cuts: number[] = [];
   try {
     const doc = frame.contentDocument!;
     doc.open();
@@ -305,6 +306,8 @@ async function quotePdfBase64(no: string, cust: { name: string; phone: string; c
     await Promise.all([...doc.images].map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; }))));
     await new Promise((r) => setTimeout(r, 150));
     H = Math.ceil((doc.querySelector(".qt") as HTMLElement).getBoundingClientRect().height) + 4;
+    const top = (doc.querySelector(".qt") as HTMLElement).getBoundingClientRect().top;
+    cuts = [...doc.querySelectorAll(".qt tr, .qt li, .qt p, .qt div")].map((e) => Math.floor(e.getBoundingClientRect().bottom - top)).filter((v) => v > 0).sort((x, y) => x - y);
   } finally { frame.remove(); }
 
   // Render via SVG foreignObject: the browser's own text engine (correct Arabic shaping & bidi).
@@ -327,12 +330,18 @@ async function quotePdfBase64(no: string, cust: { name: string; phone: string; c
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   const mx = 5, my = 6, pw = 210 - mx * 2, ph = 297 - my * 2;
   const pxPerMm = canvas.width / pw, pagePx = Math.floor(ph * pxPerMm);
-  for (let y = 0, i = 0; y < canvas.height; y += pagePx, i++) {
-    const h = Math.min(pagePx, canvas.height - y);
+  const cutsPx = cuts.map((v) => v * scale);
+  for (let y = 0, i = 0; y < canvas.height - 2; i++) {
+    let h = Math.min(pagePx, canvas.height - y);
+    if (y + h < canvas.height) {
+      const best = cutsPx.filter((v) => v > y + pagePx * 0.5 && v <= y + pagePx).pop();
+      if (best) h = best - y;
+    }
     const c = document.createElement("canvas"); c.width = canvas.width; c.height = h;
     const ctx = c.getContext("2d")!; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, h); ctx.drawImage(canvas, 0, -y);
     if (i) pdf.addPage();
     pdf.addImage(c.toDataURL("image/jpeg", 0.95), "JPEG", mx, my, pw, h / pxPerMm);
+    y += h;
   }
   return pdf.output("datauristring").split(",")[1]!;
 }
@@ -469,7 +478,19 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
     await Promise.all([...d.images].map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; }))));
     setTimeout(() => { f.contentWindow!.focus(); f.contentWindow!.print(); setTimeout(() => f.remove(), 60000); }, 200);
   };
-  const download = printIt;
+  const download = async () => {
+    if (!preview) return;
+    setBusy(true); setMsg("جارٍ حفظ ملف PDF...");
+    try {
+      const num = no ?? "RAFAL-Q-" + Date.now().toString().slice(-6);
+      const b64 = await quotePdfBase64(num, cust, chosen, notes);
+      const bin = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([bin], { type: "application/pdf" }));
+      a.download = preview.name; document.body.appendChild(a); a.click(); a.remove();
+      setMsg(null);
+    } catch (e) { setMsg("تعذر حفظ PDF: " + (e as Error).message); } finally { setBusy(false); }
+  };
   void quoteHtml;
   const doShare = async (toId: string) => {
     setBusy(true); setMsg(null);
