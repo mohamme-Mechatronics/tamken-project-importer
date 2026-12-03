@@ -23,11 +23,19 @@ const TABLES: { k: string; t: string; i: typeof Zap }[] = [
   { k: "custom", t: "أصناف مخصصة وخدمات", i: Wrench },
 ];
 
-const usd = (n: number) => "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+export type Cur = "USD" | "SAR" | "YER";
+export const CURS: Record<Cur, { label: string; sym: string; name: string }> = {
+  USD: { label: "دولار", sym: "$", name: "الدولار الأمريكي" },
+  SAR: { label: "سعودي", sym: "ر.س", name: "الريال السعودي" },
+  YER: { label: "يمني", sym: "ر.ي", name: "الريال اليمني" },
+};
+// Catalog prices are stored in USD; the chosen currency multiplies them by its rate (units per 1 USD).
+let CUR: { c: Cur; rate: number } = { c: "USD", rate: 1 };
+const usd = (n: number) => { const v = n * CUR.rate; return CUR.c === "USD" ? "$" + v.toLocaleString("en-US", { maximumFractionDigits: 2 }) : v.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " " + CURS[CUR.c].sym; };
 const specsOf = (r: Row) => (Array.isArray(r.specs) ? (r.specs as unknown[]).map(String) : []);
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-const money = (n: number) => "$ " + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) => { const v = (n * CUR.rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return CUR.c === "USD" ? "$ " + v : v + " " + CURS[CUR.c].sym; };
 // Spec printed verbatim as one continuous line, exactly as stored in the catalog.
 const specRow = (s: string) => {
   const i = s.indexOf(":");
@@ -238,7 +246,7 @@ function quoteBody(no: string, cust: { name: string; phone: string; city: string
   <table class="info"><tbody>
   <tr>${info("الأخوة:", esc(cust.name || "..........."))}<td class="gap"></td>${info("رقم العرض:", ltr(no))}</tr>
   <tr>${info("الموقع:", esc(cust.city || "—"))}<td class="gap"></td>${info("التاريخ:", ltr(date))}</tr>
-  <tr>${info("الموبايل:", cust.phone ? ltr("+" + cust.phone.replace(/^\+/, "")) : "—")}<td class="gap"></td>${info("العملة:", "الدولار الأمريكي")}</tr>
+  <tr>${info("الموبايل:", cust.phone ? ltr("+" + cust.phone.replace(/^\+/, "")) : "—")}<td class="gap"></td>${info("العملة:", CURS[CUR.c].name)}</tr>
   </tbody></table>
   <table class="items"><colgroup><col style="width:28px"><col><col style="width:52px"><col style="width:50px"><col style="width:86px"><col style="width:92px"></colgroup>
   <thead><tr><th>م</th><th>الصنف والمواصفات</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
@@ -364,6 +372,12 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
     try { await saveKwh({ data: { pw, price: v } }); await refetchKwh(); setKwhEdit(null); setMsg(`تم حفظ سعر الكيلووات: ${v} ريال (البوت والتطبيق)`); }
     catch (e) { setMsg((e as Error).message); }
   };
+  const [cur, setCurS] = useState<Cur>("USD");
+  const [rates, setRates] = useState<Record<Cur, number>>({ USD: 1, SAR: 3.75, YER: 530 });
+  useEffect(() => { try { const r = JSON.parse(localStorage.getItem("rafal_rates") ?? "null"); if (r) setRates((p) => ({ ...p, ...r, USD: 1 })); const c = localStorage.getItem("rafal_cur") as Cur | null; if (c && CURS[c]) setCurS(c); } catch { /* ignore */ } }, []);
+  CUR = { c: cur, rate: rates[cur] || 1 };
+  const setCur = (c: Cur) => { setCurS(c); localStorage.setItem("rafal_cur", c); };
+  const setRate = (c: Cur, v: number) => setRates((p) => { const n = { ...p, [c]: v }; localStorage.setItem("rafal_rates", JSON.stringify(n)); return n; });
   const [share, setShare] = useState(false);
   const [shareQ, setShareQ] = useState("");
 
@@ -413,7 +427,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
   const closePreview = () => { setPreview(null); setEditNote(true); setTimeout(() => chosenRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
   const remove = (k: string) => { if (lines[k]?.auto) setDismissed((s) => new Set(s).add(k)); setLines((p) => { const n = { ...p }; delete n[k]; return n; }); };
   const addCustom = () => {
-    const price = Number(custom.price);
+    const price = Number(custom.price) / CUR.rate;
     if (!custom.name.trim() || !(price >= 0)) return;
     const key = "CUSTOM_" + Date.now();
     setLines((p) => ({ ...p, [key]: { key, name: custom.name.trim(), unit: custom.unit || null, price, qty: 1, specs: [] } }));
@@ -433,7 +447,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
     if (!src.length) return setMsg("اختر صنفا واحدا على الأقل");
     setBusy(true); setMsg("جارٍ إنشاء ملف PDF...");
     try {
-      const num = no ?? "TAMKEN-Q-" + Date.now().toString().slice(-6);
+      const num = no ?? "RAFAL-Q-" + Date.now().toString().slice(-6);
       const url = "";
       const { css, html } = await quoteDoc(num, cust, src, notes);
       const doc = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=760"><style>body{margin:0;background:#fff;padding:6mm 0}${css}</style></head><body>${html}</body></html>`;
@@ -460,7 +474,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
   const doShare = async (toId: string) => {
     setBusy(true); setMsg(null);
     try {
-      const num = no ?? "TAMKEN-Q-" + Date.now().toString().slice(-6);
+      const num = no ?? "RAFAL-Q-" + Date.now().toString().slice(-6);
       const b64 = await quotePdfBase64(num, cust, chosen, notes);
       const to = customers.find((c) => c.id === toId);
       await sendA({ data: { pw, id: toId, text: `عرض سعر ${num}`, file_name: `عرض سعر ${num} - ${cust.name || "..........."}.pdf`, mime: "application/pdf", b64 } });
@@ -486,7 +500,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
     const tab = ph ? window.open("about:blank", "_blank") : null;
     setBusy(true); setMsg(null);
     try {
-      const num = no ?? "TAMKEN-Q-" + Date.now().toString().slice(-6);
+      const num = no ?? "RAFAL-Q-" + Date.now().toString().slice(-6);
       const b64 = await quotePdfBase64(num, cust, chosen, notes);
       if (ph) {
         const { url } = await upPdf({ data: { pw, file_name: `عرض سعر ${num}.pdf`, b64 } });
@@ -549,29 +563,13 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
       <section className="flex min-h-0 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="flex items-center gap-2 text-lg font-bold"><FilePlus2 className="h-5 w-5 text-primary" />إنشاء عرض سعر</h2>
-          <div className="mr-auto flex flex-wrap items-center gap-1">
-            {(["res", "com"] as const).map((k) => (
-              <button key={k} type="button" onClick={() => { setPath(path === k ? null : k); setComM(null); setTiers(null); setInvs(null); setInvKw(null); setDaily(""); }} className={`rounded-lg px-3 py-1.5 text-xs font-bold ${path === k ? "bg-accent text-accent-foreground" : "bg-muted hover:bg-muted/70"}`}>{k === "res" ? "سكني" : "تجاري"}</button>
+          <div className="mr-auto flex items-center gap-1 text-xs">
+            <span className="text-muted-foreground">العملة:</span>
+            {(Object.keys(CURS) as Cur[]).map((c) => (
+              <button key={c} type="button" onClick={() => setCur(c)} className={`rounded-lg px-3 py-1.5 font-bold ${cur === c ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/70"}`}>{CURS[c].label}</button>
             ))}
-            {path === "com" && (["bill", "kwh", "diesel"] as const).map((m) => (
-              <button key={m} type="button" onClick={() => { setComM(m); setDaily(""); }} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${comM === m ? "border-accent bg-accent text-accent-foreground" : "bg-card"}`}>{m === "bill" ? "فاتورة" : m === "kwh" ? "استهلاك شهري" : "الديزل"}</button>
-            ))}
-            {(path === "res" || (path === "com" && comM)) && (
-              <form onSubmit={(e) => { e.preventDefault(); const n = Number(daily); if (!(n > 0)) return; setInvKw(null); const opts = path === "res" ? optionsForResBill(n, kwhPrice) : optionsForCom(comM ?? "bill", n, kwhPrice); const ic = inverterChoices(opts); if (ic.length) { setTiers(null); setInvs(ic); return; } setInvs(null); const t = tiersFrom(opts); if (!t) { setTiers(null); return setMsg("لا توجد منظومة مناسبة — يُحوّل للموظف المختص"); } showTiers(t); }} className="flex items-center gap-1">
-                <input autoFocus value={daily} onChange={(e) => setDaily(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" placeholder={path === "res" || comM === "bill" ? "الفاتورة الشهرية (ريال)" : comM === "kwh" ? "الاستهلاك الشهري (كيلووات)" : "الديزل الشهري (لتر)"} className="w-40 rounded-lg border bg-card px-2 py-1.5 text-xs" />
-                <button type="submit" className="rounded-lg bg-primary px-2 py-1.5 text-xs font-bold text-primary-foreground">عرض</button>
-              </form>
-            )}
+            {cur !== "USD" && <label className="flex items-center gap-1"><span className="text-muted-foreground">سعر الدولار:</span><input value={rates[cur]} onChange={(e) => setRate(cur, Number(e.target.value.replace(/[^\d.]/g, "")) || 0)} inputMode="decimal" aria-label="سعر الصرف" className="w-16 rounded-lg border bg-card px-2 py-1 text-foreground" /></label>}
           </div>
-          <div className="flex items-center gap-1 text-xs">
-            <span className="text-muted-foreground">سعر الكيلووات:</span>
-            {kwhEdit === null
-              ? <button type="button" onClick={() => setKwhEdit(String(kwhPrice))} className="rounded-lg border bg-card px-2 py-1 font-bold">{kwhPrice} ريال</button>
-              : <><input autoFocus value={kwhEdit} onChange={(e) => setKwhEdit(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="w-16 rounded-lg border bg-card px-2 py-1" />
-                <button type="button" onClick={saveKwhPrice} className="rounded-lg bg-primary px-2 py-1 font-bold text-primary-foreground">حفظ</button>
-                <button type="button" onClick={() => setKwhEdit(null)} className="rounded-lg bg-muted px-2 py-1">إلغاء</button></>}
-          </div>
-          <button onClick={() => setShowHist((v) => !v)} className="flex items-center gap-1 rounded-lg bg-muted px-3 py-1.5 text-xs font-semibold hover:bg-muted/70"><History className="h-4 w-4" />العروض الجاهزة ({PRESETS.length})</button>
         </div>
         {invs && !tiers && (
           <div className="rounded-xl border bg-muted/30 p-2">
@@ -634,7 +632,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
           {active === "custom" ? (
             <div className="grid gap-2 p-3 sm:grid-cols-[1fr_110px_90px_auto]">
               <input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="اسم الصنف أو الخدمة (مثل أجور التركيب)" className="rounded-lg border bg-background px-3 py-2 text-sm" />
-              <input value={custom.price} onChange={(e) => setCustom({ ...custom, price: e.target.value })} type="number" min={0} placeholder="السعر $" className="rounded-lg border bg-background px-3 py-2 text-sm" />
+              <input value={custom.price} onChange={(e) => setCustom({ ...custom, price: e.target.value })} type="number" min={0} placeholder={`السعر ${CURS[cur].sym}`} className="rounded-lg border bg-background px-3 py-2 text-sm" />
               <input value={custom.unit} onChange={(e) => setCustom({ ...custom, unit: e.target.value })} placeholder="الوحدة" className="rounded-lg border bg-background px-3 py-2 text-sm" />
               <button onClick={addCustom} className="flex items-center justify-center gap-1 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><Plus className="h-4 w-4" />إضافة</button>
             </div>
@@ -652,9 +650,9 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
                       <td className="p-1 sm:p-2" onClick={(e) => l && e.stopPropagation()}>
                         {l && (
                           <div className="flex flex-col-reverse items-center gap-1 sm:flex-row animate-in fade-in zoom-in-95 duration-200">
-                            <button onClick={() => setQty(r.key, l.qty - 1)} className="rounded-md bg-muted p-1"><Minus className="h-3.5 w-3.5" /></button>
-                            <input type="number" min={1} value={l.qty} onChange={(e) => setQty(r.key, Number(e.target.value))} autoFocus className="w-12 min-w-0 rounded-md border bg-background px-1 py-0.5 text-center text-sm font-bold" />
-                            <button onClick={() => setQty(r.key, l.qty + 1)} className="rounded-md bg-muted p-1"><Plus className="h-3.5 w-3.5" /></button>
+                            <button onClick={() => setQty(r.key, l.qty - 1)} className="rounded-md bg-muted p-1 text-foreground"><Minus className="h-3.5 w-3.5" /></button>
+                            <input type="number" min={1} value={l.qty} onChange={(e) => setQty(r.key, Number(e.target.value))} autoFocus className="w-12 min-w-0 rounded-md border bg-background px-1 py-0.5 text-center text-sm font-bold text-foreground" />
+                            <button onClick={() => setQty(r.key, l.qty + 1)} className="rounded-md bg-muted p-1 text-foreground"><Plus className="h-3.5 w-3.5" /></button>
                           </div>)}
                       </td>
                     </tr>); })}
@@ -686,8 +684,8 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
                 <input type="number" min={1} value={l.qty} onChange={(e) => setQty(l.key, Number(e.target.value))} className="w-11 rounded border bg-background px-1 text-center font-bold" />
                 <button type="button" aria-label="زيادة" onClick={() => setQty(l.key, l.qty + 1)} className="rounded bg-card p-0.5"><Plus className="h-3 w-3" /></button>
                 <span>×</span>
-                <input type="number" min={0} step="0.01" value={l.price} onChange={(e) => setPriceLocal(l.key, Number(e.target.value))} className="w-16 rounded border bg-background px-1 text-center" aria-label="السعر لهذا العرض" />
-                <span>$ {l.unit ? `/ ${l.unit}` : ""}</span>
+                <input type="number" min={0} step="0.01" value={Math.round(l.price * CUR.rate * 100) / 100} onChange={(e) => setPriceLocal(l.key, Number(e.target.value) / CUR.rate)} className="w-16 rounded border bg-background px-1 text-center" aria-label="السعر لهذا العرض" />
+                <span>{CURS[cur].sym} {l.unit ? `/ ${l.unit}` : ""}</span>
                 {catOfKey(l.key) && <button type="button" onClick={() => setSwapKey(swapKey === l.key ? null : l.key)} className="rounded border border-primary/40 px-1.5 font-semibold text-primary">تغيير</button>}
               </div>
               {swapKey === l.key && (
