@@ -84,14 +84,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { name: "theme-color", content: "#101725" },
-      { title: "Tamken CRM" },
-      { name: "description", content: "لوحة محادثات عملاء بوت تمكين" },
+      { name: "theme-color", content: "#B5333B" },
+      { title: "Rafal — رافال للطاقة المتجددة" },
+      { name: "description", content: "الأصناف وعروض الأسعار — رافال للطاقة المتجددة" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "Tamken CRM" },
+      { name: "apple-mobile-web-app-title", content: "Rafal — رافال للطاقة المتجددة" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
     ],
     links: [

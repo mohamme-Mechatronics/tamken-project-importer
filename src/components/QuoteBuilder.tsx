@@ -214,7 +214,7 @@ function quoteBody(no: string, cust: { name: string; phone: string; city: string
   .qt .info .val{font-weight:700}
   .qt .info .gap{width:24px}
   .qt .items{width:100%;border-collapse:collapse;table-layout:fixed}
-  .qt .items th{background:#e8b23a;color:#1a1a1a;font-weight:700;font-size:12px;border:1px solid #c98a12;padding:6px 4px;text-align:center}
+  .qt .items th{background:#B5333B;color:#fff;font-weight:700;font-size:12px;border:1px solid #8f2830;padding:6px 4px;text-align:center}
   .qt .items td{border:1px solid #bdbdbd;vertical-align:top;padding:7px 6px}
   .qt .items tr.it:nth-child(even) td{background:#fafafa}
   .qt td.c{text-align:center;font-weight:700}
@@ -227,10 +227,10 @@ function quoteBody(no: string, cust: { name: string; phone: string; city: string
   .qt tr{page-break-inside:avoid}
   .qt .tot td{font-weight:800;font-size:13px;padding:8px 6px;border:1px solid #bdbdbd}
   .qt .tot .lbl{background:#f1f1f1;text-align:left}
-  .qt .tot td.m{color:#8a5f0e;background:#fff}
+  .qt .tot td.m{color:#B5333B;background:#fff}
   .qt .notes{font-size:10px;margin-top:10px;line-height:1.8}
-  .qt .notes b{color:#8a5f0e}
-  .qt .ft{width:100%;border-collapse:collapse;margin-top:18px;border-top:1.5px solid #c98a12;font-size:9px;color:#444}
+  .qt .notes b{color:#B5333B}
+  .qt .ft{width:100%;border-collapse:collapse;margin-top:18px;border-top:1.5px solid #B5333B;font-size:9px;color:#444}
   .qt .ft td{padding:6px 4px 0;vertical-align:middle}
   .qt .ft img{height:46px;display:block}`;
   const info = (l: string, v: string) => `<td class="l">${l}</td><td class="val">${v}</td>`;
@@ -244,7 +244,7 @@ function quoteBody(no: string, cust: { name: string; phone: string; city: string
   <thead><tr><th>م</th><th>الصنف والمواصفات</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
   <tbody>${rows}<tr class="tot"><td colspan="5" class="lbl">الإجمالي الكلي</td><td class="m">${ltr(money(total))}</td></tr></tbody></table>
   <div class="notes"><b>ملاحظات:</b><br>${noteList.map((n, i) => `${i + 1}. ${esc(n)}`).join("<br>")}</div>
-  <table class="ft"><tr><td style="width:56px"><img src="${o}/quote-qr.jpg"></td><td style="text-align:center"><span class="ltr">Tamken · 777687107</span></td><td style="text-align:left;white-space:nowrap">طبع بواسطة: <span class="ltr">Tamken CRM</span> · <span class="ltr">${stamp}</span></td></tr></table></div>`;
+  <table class="ft"><tr><td style="text-align:right;font-weight:700;color:#B5333B">رافــــــــال للطاقة المتجددة · <span class="ltr">779222268</span></td><td style="text-align:left;white-space:nowrap">طبع بواسطة: <span class="ltr">Rafal</span> · <span class="ltr">${stamp}</span></td></tr></table></div>`;
   return { css, html };
 }
 
@@ -490,7 +490,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
       const b64 = await quotePdfBase64(num, cust, chosen, notes);
       if (ph) {
         const { url } = await upPdf({ data: { pw, file_name: `عرض سعر ${num}.pdf`, b64 } });
-        const wa = `https://wa.me/${ph}?text=${encodeURIComponent(`عرض سعر ${num} — Tamken\n${url}`)}`;
+        const wa = `https://wa.me/${ph}?text=${encodeURIComponent(`عرض سعر ${num} — رافال للطاقة المتجددة\n${url}`)}`;
         if (tab) tab.location.href = wa; else window.location.href = wa;
         return;
       }
