@@ -232,7 +232,7 @@ function quoteBody(no: string, cust: { name: string; phone: string; city: string
   .qt .sp .sl{padding:1px 0;border-top:1px dotted #e0e0e0;unicode-bidi:plaintext}
   .qt .sp .sl:first-child{border-top:0}
   .qt .sp b{font-weight:700;color:#222}
-  .qt tr{page-break-inside:avoid}
+  .qt thead{display:table-header-group}.qt .t,.qt .sl,.qt .tot{break-inside:avoid}
   .qt .tot td{font-weight:800;font-size:13px;padding:8px 6px;border:1px solid #bdbdbd}
   .qt .tot .lbl{background:#f1f1f1;text-align:left}
   .qt .tot td.m{color:#B5333B;background:#fff}
@@ -258,7 +258,7 @@ function quoteBody(no: string, cust: { name: string; phone: string; city: string
 
 function quoteHtml(no: string, cust: { name: string; phone: string; city: string }, lines: Line[], notes: string) {
   const { css, html } = quoteBody(no, cust, lines, notes);
-  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(no)}</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet"><style>@page{size:A4;margin:8mm 10mm}body{margin:0}${css}</style></head><body>${html}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),300))</script></body></html>`;
+  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(no)}</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet"><style>@page{size:A4;margin:0}body{margin:0;padding:8mm 0}${css}</style></head><body>${html}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),300))</script></body></html>`;
 }
 
 const toDataUrl = async (url: string) => {
@@ -463,7 +463,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
     document.body.appendChild(f);
     const d = f.contentDocument!;
     d.open();
-    d.write(preview.html.replace("<head>", `<head><title>${esc(preview.name.replace(/\.pdf$/, ""))}</title>`).replace("</style>", "@page{size:A4;margin:8mm 6mm}@media print{body{padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>"));
+    d.write(preview.html.replace("<head>", `<head><title>${esc(preview.name.replace(/\.pdf$/, ""))}</title>`).replace("</style>", "@page{size:A4;margin:0}@media print{body{padding:8mm 0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>"));
     d.close();
     await d.fonts.ready;
     await Promise.all([...d.images].map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; }))));
