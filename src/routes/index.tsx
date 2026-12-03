@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Lock, LayoutGrid, FilePlus2, Moon, Sun, LogOut } from "lucide-react";
+import { Lock, Moon, Sun, LogOut } from "lucide-react";
 import { listCatalog } from "@/lib/crm.functions";
-import { Catalog } from "@/components/Catalog";
+import { ConnectionSettings } from "@/components/ConnectionSettings";
 import { QuoteBuilder } from "@/components/QuoteBuilder";
 import { FrontendRedirect } from "@/components/FrontendRedirect";
 import { BrandMark } from "@/components/BrandMark";
@@ -68,42 +68,27 @@ function Login({ onOk }: { onOk: (p: string) => void }) {
 }
 
 function Dashboard({ pw, onLogout }: { pw: string; onLogout: () => void }) {
-  const [view, setView] = useState<"catalog" | "quote">("quote");
   const [dark, setDark] = useState(false);
   useEffect(() => { const d = localStorage.getItem("actes_dark") === "1"; setDark(d); document.documentElement.classList.toggle("dark", d); }, []);
   const toggleDark = () => { const d = !dark; setDark(d); localStorage.setItem("actes_dark", d ? "1" : "0"); document.documentElement.classList.toggle("dark", d); };
-  const tabs = [
-    { k: "quote" as const, l: "إنشاء عرض سعر", i: FilePlus2 },
-    { k: "catalog" as const, l: "الأصناف", i: LayoutGrid },
-  ];
   return (
     <div dir="rtl" className="flex min-h-screen flex-col bg-background">
       <FrontendRedirect />
       <header className="sticky top-0 z-20 border-b border-border bg-card/90 backdrop-blur">
-        <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <BrandMark className="h-8 shrink-0 md:h-9" />
-            <span className="hidden truncate border-r border-border pr-3 text-sm font-semibold text-muted-foreground sm:block">للطاقة المتجددة</span>
-          </div>
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2">
           <div className="flex shrink-0 items-center gap-1">
             <button onClick={toggleDark} aria-label={dark ? "الوضع الفاتح" : "الوضع الليلي"} className="rounded-lg p-2 text-muted-foreground hover:bg-muted">
-              {dark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+              {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </button>
-            <button onClick={onLogout} aria-label="تسجيل الخروج" className="rounded-lg p-2 text-muted-foreground hover:bg-muted"><LogOut className="h-4 w-4" /></button>
+            <ConnectionSettings pw={pw} />
+            <button onClick={onLogout} aria-label="تسجيل الخروج" className="rounded-lg p-2 text-muted-foreground hover:bg-muted"><LogOut className="h-5 w-5" /></button>
           </div>
+          <BrandMark className="h-6 shrink-0 md:h-7" />
         </div>
-        <nav className="mx-auto flex max-w-7xl gap-2 px-4 pb-3">
-          {tabs.map((t) => (
-            <button key={t.k} onClick={() => setView(t.k)}
-              className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${view === t.k ? "bg-primary text-primary-foreground shadow-md" : "bg-muted text-muted-foreground hover:text-foreground"}`}>
-              <t.i className="h-4 w-4" />{t.l}
-            </button>
-          ))}
-        </nav>
       </header>
       <main className="mx-auto w-full max-w-7xl flex-1 p-3 md:p-5">
         <div className="rounded-2xl border border-border bg-card shadow-sm">
-          {view === "catalog" ? <Catalog pw={pw} /> : <QuoteBuilder pw={pw} />}
+          <QuoteBuilder pw={pw} />
         </div>
       </main>
       <footer className="py-4 text-center text-xs text-muted-foreground">رافــــــــال للطاقة المتجددة · <span dir="ltr">RAFAL®</span></footer>
